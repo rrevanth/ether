@@ -3736,7 +3736,12 @@ func checkIdentityMetadata(rel core.Release, t *core.Title, sreq core.SearchRequ
 		return ""
 	}
 	isEpisode := sreq.Type == core.TypeEpisode
-	if isEpisode && sreq.Season == 0 && sreq.EpisodeCrosswalk == nil && !releaseparse.SpecialMatches(rel.Name, sreq.EpisodeTitle, sreq.SpecialTitles, specialShowTitles(sreq)) {
+	// A TVDB crosswalk can vouch for a numbered release, never for one that
+	// names no season, episode, absolute number or air date: "[Mega Pack]
+	// One.Piece.Ep.001-165 [Part 1]" parses as a numberless whole-series pack
+	// and is no evidence of any special.
+	numberless := len(rel.Info.Seasons) == 0 && len(rel.Info.Episodes) == 0 && len(rel.Info.AbsoluteEpisodes) == 0 && rel.Info.AirDate == ""
+	if isEpisode && sreq.Season == 0 && (sreq.EpisodeCrosswalk == nil || numberless) && !releaseparse.SpecialMatches(rel.Name, sreq.EpisodeTitle, sreq.SpecialTitles, specialShowTitles(sreq)) {
 		return "special identity mismatch"
 	}
 	idMatch, idConflict := releaseparse.CompareTitleIDs(rel.ReportedTitleIDs(), sreq.IDs)
