@@ -908,7 +908,7 @@ func (x *Indexer) fetchTorrentOnce(ctx context.Context, r core.Release) (data []
 	defer func() {
 		if core.SourceRetryAt(err).IsZero() {
 			x.svc.log.Info("debrid payload prepared", "release", r.ID, "reused", reused,
-				"descriptor", descriptor, "provider", provider, "took", time.Since(started), "success", err == nil)
+				"descriptor", descriptor, "provider", provider, "took", time.Since(started), "success", err == nil, "err", err)
 		}
 	}()
 	if err := x.svc.UnreachableRelease(r); err != nil {

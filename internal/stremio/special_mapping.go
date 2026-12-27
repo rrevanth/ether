@@ -134,7 +134,9 @@ func (m *SpecialMapper) load(ctx context.Context, id string, load *specialLoad) 
 }
 
 func (m *SpecialMapper) fetch(ctx context.Context, id string) ([]specialVideo, bool) {
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	// One Piece's listing is ~1.2 MB (1.5 s warm); a cold fetch can pass 3 s,
+	// and that search then asks no add-on for the special.
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.base+"/meta/series/"+id+".json", nil)
 	if err != nil {
@@ -184,6 +186,23 @@ func matchSpecialTitle(req core.SearchRequest, videos []specialVideo) (int, bool
 	}
 	if !meaningful {
 		return 0, false
+	}
+	// The very same title, once in the listing, wins outright: word sets
+	// collapse repeats, so "NG-Shuu 2" and "NG-Shuu 2 2" would otherwise tie.
+	if title := releaseparse.NormalizeTitle(req.EpisodeTitle); title != "" {
+		same := 0
+		for _, v := range videos {
+			if releaseparse.NormalizeTitle(v.Name) == title {
+				if same != 0 && same != v.Episode {
+					same = -1
+					break
+				}
+				same = v.Episode
+			}
+		}
+		if same > 0 {
+			return same, true
+		}
 	}
 	best, number, tied := 0.0, 0, false
 	for _, v := range videos {

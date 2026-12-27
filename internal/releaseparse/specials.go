@@ -9,8 +9,10 @@ import (
 )
 
 var (
-	specialSE        = regexp.MustCompile(`(?i)\bS0{1,3}[ ._-]*E\d{1,4}\b`)
-	specialLabel     = regexp.MustCompile(`(?i)\b(?:specials?|ovas?|oads?)\b`)
+	// "0x42" is the S00E42 shorthand Sonarr-style names use for specials.
+	specialSE = regexp.MustCompile(`(?i)\bS0{1,3}[ ._-]*E\d{1,4}\b|\b0{1,3}x\d{1,4}\b`)
+	// "SP30", "SP 01" and "S02SP1" label specials as plainly as "OVA".
+	specialLabel     = regexp.MustCompile(`(?i)\b(?:specials?|ovas?|oads?|sp\d{0,3}|s\d{1,2}sp\d{1,3})\b`)
 	specialTechnical = regexp.MustCompile(`(?i)\b(?:\d{3,4}[pi]|\d{3,4}x\d{3,4}|4k|uhd|blu[ -]?ray|bd(?:rip|remux)?|web(?:rip|[ -]?dl)?|hdtv|dvd(?:rip)?|remux|x26[45]|h[ .]?26[45]|hevc|avc|av1|aac|ac3|eac3|ddp|dts|flac|opus|multi|dual|custom|10bits?|hdr|sdr|dv|proper|repack|mkv|mp4|avi)\b`)
 	specialTags      = regexp.MustCompile(`\[[^\]]*\]|\{[^}]*\}`)
 	specialNumbers   = regexp.MustCompile(`(?i)^(?:s\d+(?:e\d+)?|\d+x\d+|e\d+|ep\d+|sp\d+|s\d+sp\d+|v\d+)$`)
@@ -156,6 +158,11 @@ func SpecialNamesAnother(name, want string, others, shows []string) bool {
 func SpecialCountOnly(name string, shows ...string) bool {
 	base := path.Base(strings.ReplaceAll(name, "\\", "/"))
 	if specialSE.MatchString(base) {
+		return false
+	}
+	// A whole season-zero pack ("Show.S00.Specials.1080p", "Show (2012) - S00")
+	// is not a count: the debrid file check picks and verifies the special inside.
+	if info := Parse(base); len(info.Seasons) == 1 && info.Seasons[0] == 0 && len(info.Episodes) == 0 && len(info.AbsoluteEpisodes) == 0 {
 		return false
 	}
 	words := specialNameWords(base, shows)

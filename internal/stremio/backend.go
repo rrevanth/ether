@@ -473,6 +473,18 @@ func convertWith(streams []stream, req core.SearchRequest, packs bool, opts conv
 		httpEpisodeLookup = episodeRouteIDs(opts.lookupID, req)
 	}
 	aliases := append([]string{req.OriginalTitle, req.EnglishTitle}, req.AlternativeTitles...)
+	// A special's answer is judged as a whole before any file is taken on
+	// the add-on's word (see addonAnswerAgrees).
+	trustAddon := false
+	if req.Type == core.TypeEpisode && req.Season == 0 && opts.specialEpisode > 0 {
+		answered := make([]string, 0, len(streams))
+		for i := range streams {
+			text := cmp.Or(streams[i].Description, streams[i].Title, streams[i].Name)
+			torrent, file := names(text, streams[i].BehaviorHints.Filename)
+			answered = append(answered, cmp.Or(file, torrent))
+		}
+		trustAddon = addonAnswerAgrees(answered, req)
+	}
 	for i := range streams {
 		prepared, languages := prepareStream(streams[i], opts.pluginMetadata)
 		s := &prepared
@@ -564,7 +576,7 @@ func convertWith(streams []stream, req core.SearchRequest, packs bool, opts conv
 		}
 		if req.Type == core.TypeEpisode && req.Season == 0 {
 			var keep bool
-			rel, keep = specialRelease(rel, req, file, torrent, opts.specialEpisode)
+			rel, keep = specialRelease(rel, req, file, torrent, opts.specialEpisode, trustAddon)
 			if !keep {
 				continue
 			}
